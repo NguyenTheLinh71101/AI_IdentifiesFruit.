@@ -1,8 +1,32 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../result/presentation/result_screen.dart';
 
-class AnalyzingScreen extends StatelessWidget {
+class AnalyzingScreen extends StatefulWidget {
   const AnalyzingScreen({Key? key}) : super(key: key);
+
+  @override
+  State<AnalyzingScreen> createState() => _AnalyzingScreenState();
+}
+
+class _AnalyzingScreenState extends State<AnalyzingScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _startAnalyzing();
+  }
+
+  // Giả lập thời gian AI phân tích (3 giây) sau đó chuyển màn hình
+  Future<void> _startAnalyzing() async {
+    await Future.delayed(const Duration(seconds: 3));
+    if (!mounted) return;
+    
+    // Chuyển sang màn hình Kết Quả và không cho phép quay lại màn hình Analyzing
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (context) => const ResultScreen()),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +62,7 @@ class AnalyzingScreen extends StatelessWidget {
                         color: AppColors.secondary.withOpacity(0.5),
                       ),
                     ),
-                    // Tia quét ngang
+                    // Tia quét ngang (có thể dùng AnimationController để làm nó chạy lên xuống sau này)
                     Positioned(
                       top: 120,
                       child: Container(
@@ -60,10 +84,7 @@ class AnalyzingScreen extends StatelessWidget {
                       top: 16,
                       right: 16,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(20),

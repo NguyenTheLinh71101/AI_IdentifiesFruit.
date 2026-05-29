@@ -3,6 +3,7 @@ import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart'; // Bổ sung thư viện chọn ảnh
 import 'dart:io';
 import '../../../core/theme/app_colors.dart';
+import '../../analyzing/presentation/analyzing_screen.dart';
 
 class ScannerScreen extends StatefulWidget {
   // 1. Khai báo biến camera ở đây để nhận dữ liệu từ main.dart
@@ -144,7 +145,10 @@ class _ScannerScreenState extends State<ScannerScreen> {
             ),
           );
           
-          // TODO: Thêm Navigator.push() để chuyển sang AnalyzingScreen cùng với file ảnh tại đây
+          Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (context) => const AnalyzingScreen()),
+                        );
 
         } else {
           // Định dạng không hợp lệ: Hiện thông báo nhắc nhở
