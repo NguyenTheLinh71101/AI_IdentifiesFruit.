@@ -102,7 +102,6 @@ class DatabaseHelper {
     return maps.map((map) => RecognitionRecord.fromMap(map)).toList();
   }
 
-  // --- Thêm phương thức xóa toàn bộ ---
   Future<void> clearAll() async {
     final db = await database;
     await db.delete('recognitions');
@@ -134,7 +133,7 @@ class ResultScreen extends StatefulWidget {
 
 class _ResultScreenState extends State<ResultScreen> {
   bool _isExporting = false;
-  bool _isDeleting = false; // Thêm biến xóa
+  bool _isDeleting = false;
 
   @override
   void initState() {
@@ -181,7 +180,8 @@ class _ResultScreenState extends State<ResultScreen> {
     }
 
     final dir = await getTemporaryDirectory();
-    final fileName = 'lich_su_nhan_dien_${DateTime.now().millisecondsSinceEpoch}.xlsx';
+    final fileName =
+        'lich_su_nhan_dien_${DateTime.now().millisecondsSinceEpoch}.xlsx';
     final filePath = '${dir.path}/$fileName';
     final file = File(filePath);
     await file.writeAsBytes(excel.encode()!);
@@ -202,42 +202,44 @@ class _ResultScreenState extends State<ResultScreen> {
       }
       final excelFile = await _generateExcelFile(records);
       if (mounted) {
-        await Share.shareXFiles(
-          [XFile(excelFile.path)],
-          text: 'Lịch sử nhận diện trái cây',
-        );
+        await Share.shareXFiles([
+          XFile(excelFile.path),
+        ], text: 'Lịch sử nhận diện trái cây');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi xuất file: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Lỗi xuất file: $e')));
       }
     } finally {
       if (mounted) setState(() => _isExporting = false);
     }
   }
 
-  // --- Hàm xóa lịch sử với xác nhận ---
   Future<void> _confirmAndClearHistory() async {
-    final shouldDelete = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Xóa lịch sử'),
-        content: const Text('Bạn có chắc chắn muốn xóa toàn bộ lịch sử nhận diện? Hành động này không thể hoàn tác.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Hủy'),
+    final shouldDelete =
+        await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Xóa lịch sử'),
+            content: const Text(
+              'Bạn có chắc chắn muốn xóa toàn bộ lịch sử nhận diện? Hành động này không thể hoàn tác.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Hủy'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                style: TextButton.styleFrom(foregroundColor: Colors.red),
+                child: const Text('Xóa'),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Xóa'),
-          ),
-        ],
-      ),
-    ) ?? false;
+        ) ??
+        false;
 
     if (shouldDelete) {
       setState(() => _isDeleting = true);
@@ -250,9 +252,9 @@ class _ResultScreenState extends State<ResultScreen> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Lỗi khi xóa lịch sử: $e')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Lỗi khi xóa lịch sử: $e')));
         }
       } finally {
         if (mounted) setState(() => _isDeleting = false);
@@ -271,7 +273,9 @@ class _ResultScreenState extends State<ResultScreen> {
               height: 300,
               decoration: BoxDecoration(
                 color: AppColors.secondary,
-                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(32),
+                ),
                 image: DecorationImage(
                   image: FileImage(File(widget.imagePath)),
                   fit: BoxFit.cover,
@@ -293,7 +297,10 @@ class _ResultScreenState extends State<ResultScreen> {
                 children: [
                   Text(
                     widget.fruit,
-                    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -303,24 +310,38 @@ class _ResultScreenState extends State<ResultScreen> {
                   const SizedBox(height: 12),
                   if (widget.specialty.isNotEmpty)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.primary.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
                         widget.specialty,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: AppColors.primary),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.primary,
+                        ),
                       ),
                     ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      const Icon(Icons.verified, size: 16, color: AppColors.primary),
+                      const Icon(
+                        Icons.verified,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         'Độ tin cậy: ${(widget.score * 100).toInt()}%',
-                        style: const TextStyle(fontSize: 14, color: Colors.grey),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey,
+                        ),
                       ),
                     ],
                   ),
@@ -330,8 +351,8 @@ class _ResultScreenState extends State<ResultScreen> {
 
             const SizedBox(height: 20),
 
-            // Biểu đồ dinh dưỡng
-            if (widget.nutrition != null) ...[
+            // Hiển thị dinh dưỡng hoặc thông báo nếu không có dữ liệu
+            if (widget.nutrition != null)
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 20),
                 padding: const EdgeInsets.all(16),
@@ -344,7 +365,10 @@ class _ResultScreenState extends State<ResultScreen> {
                   children: [
                     const Text(
                       'Thành phần dinh dưỡng (trên 100g)',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     SizedBox(
@@ -355,31 +379,93 @@ class _ResultScreenState extends State<ResultScreen> {
                           maxY: _getMaxNutritionValue(widget.nutrition!),
                           titlesData: FlTitlesData(
                             leftTitles: AxisTitles(
-                              sideTitles: SideTitles(showTitles: true, reservedSize: 40),
+                              sideTitles: SideTitles(
+                                showTitles: true,
+                                reservedSize: 40,
+                              ),
                             ),
                             bottomTitles: AxisTitles(
                               sideTitles: SideTitles(
                                 showTitles: true,
                                 getTitlesWidget: (value, meta) {
-                                  const labels = ['Calo', 'Chất béo', 'Đường', 'Carbs', 'Đạm'];
-                                  if (value.toInt() >= 0 && value.toInt() < labels.length) {
-                                    return Text(labels[value.toInt()], style: const TextStyle(fontSize: 12));
+                                  const labels = [
+                                    'Calo',
+                                    'Chất béo',
+                                    'Đường',
+                                    'Carbs',
+                                    'Đạm',
+                                  ];
+                                  if (value.toInt() >= 0 &&
+                                      value.toInt() < labels.length) {
+                                    return Text(
+                                      labels[value.toInt()],
+                                      style: const TextStyle(fontSize: 12),
+                                    );
                                   }
                                   return const Text('');
                                 },
                                 reservedSize: 30,
                               ),
                             ),
-                            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                            topTitles: const AxisTitles(
+                              sideTitles: SideTitles(showTitles: false),
+                            ),
+                            rightTitles: const AxisTitles(
+                              sideTitles: SideTitles(showTitles: false),
+                            ),
                           ),
                           borderData: FlBorderData(show: false),
                           barGroups: [
-                            BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: widget.nutrition!.calories, width: 20, color: Colors.orange)]),
-                            BarChartGroupData(x: 1, barRods: [BarChartRodData(toY: widget.nutrition!.fat, width: 20, color: Colors.blue)]),
-                            BarChartGroupData(x: 2, barRods: [BarChartRodData(toY: widget.nutrition!.sugar, width: 20, color: Colors.red)]),
-                            BarChartGroupData(x: 3, barRods: [BarChartRodData(toY: widget.nutrition!.carbs, width: 20, color: Colors.green)]),
-                            BarChartGroupData(x: 4, barRods: [BarChartRodData(toY: widget.nutrition!.protein, width: 20, color: Colors.purple)]),
+                            BarChartGroupData(
+                              x: 0,
+                              barRods: [
+                                BarChartRodData(
+                                  toY: widget.nutrition!.calories,
+                                  width: 20,
+                                  color: Colors.orange,
+                                ),
+                              ],
+                            ),
+                            BarChartGroupData(
+                              x: 1,
+                              barRods: [
+                                BarChartRodData(
+                                  toY: widget.nutrition!.fat,
+                                  width: 20,
+                                  color: Colors.blue,
+                                ),
+                              ],
+                            ),
+                            BarChartGroupData(
+                              x: 2,
+                              barRods: [
+                                BarChartRodData(
+                                  toY: widget.nutrition!.sugar,
+                                  width: 20,
+                                  color: Colors.red,
+                                ),
+                              ],
+                            ),
+                            BarChartGroupData(
+                              x: 3,
+                              barRods: [
+                                BarChartRodData(
+                                  toY: widget.nutrition!.carbs,
+                                  width: 20,
+                                  color: Colors.green,
+                                ),
+                              ],
+                            ),
+                            BarChartGroupData(
+                              x: 4,
+                              barRods: [
+                                BarChartRodData(
+                                  toY: widget.nutrition!.protein,
+                                  width: 20,
+                                  color: Colors.purple,
+                                ),
+                              ],
+                            ),
                           ],
                         ),
                       ),
@@ -391,9 +477,24 @@ class _ResultScreenState extends State<ResultScreen> {
                     ),
                   ],
                 ),
+              )
+            else
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Center(
+                  child: Text(
+                    'Không tìm thấy thông tin về dinh dưỡng',
+                    style: TextStyle(fontSize: 16, color: Colors.grey),
+                  ),
+                ),
               ),
-              const SizedBox(height: 20),
-            ],
+
+            const SizedBox(height: 20),
 
             // Nút xuất Excel
             Padding(
@@ -402,14 +503,22 @@ class _ResultScreenState extends State<ResultScreen> {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   icon: _isExporting
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
                       : const Icon(Icons.download),
-                  label: Text(_isExporting ? 'Đang xuất...' : 'Xuất lịch sử Excel'),
+                  label: Text(
+                    _isExporting ? 'Đang xuất...' : 'Xuất lịch sử Excel',
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                   ),
                   onPressed: _isExporting ? null : _exportAndShare,
                 ),
@@ -417,23 +526,33 @@ class _ResultScreenState extends State<ResultScreen> {
             ),
             const SizedBox(height: 12),
 
-            // Nút xóa lịch sử (mới)
+            // Nút xóa lịch sử
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   icon: _isDeleting
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
                       : const Icon(Icons.delete_forever),
-                  label: Text(_isDeleting ? 'Đang xóa...' : 'Xóa toàn bộ lịch sử'),
+                  label: Text(
+                    _isDeleting ? 'Đang xóa...' : 'Xóa toàn bộ lịch sử',
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.red,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                   ),
-                  onPressed: (_isDeleting || _isExporting) ? null : _confirmAndClearHistory,
+                  onPressed: (_isDeleting || _isExporting)
+                      ? null
+                      : _confirmAndClearHistory,
                 ),
               ),
             ),
@@ -445,7 +564,13 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   double _getMaxNutritionValue(NutritionData data) {
-    final values = [data.calories, data.fat, data.sugar, data.carbs, data.protein];
+    final values = [
+      data.calories,
+      data.fat,
+      data.sugar,
+      data.carbs,
+      data.protein,
+    ];
     final max = values.reduce((a, b) => a > b ? a : b);
     return (max * 1.2).ceilToDouble();
   }
