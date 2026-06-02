@@ -3,10 +3,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/theme/app_colors.dart';
+import '../../../models/nutrition.dart';          // 👈 import shared model
 import '../../result/presentation/result_screen.dart';
 
 class AnalyzingScreen extends StatefulWidget {
-  final String imagePath;          // đường dẫn file ảnh
+  final String imagePath;
   const AnalyzingScreen({Key? key, required this.imagePath}) : super(key: key);
 
   @override
@@ -41,7 +42,15 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> {
         final jsonData = jsonDecode(response.body);
         final String fruit = jsonData['fruit'] ?? 'Không xác định';
         final String answer = jsonData['answer'] ?? 'Không có thông tin';
-        final String specialty = jsonData['specialty'] ?? ''; // ← lấy specialty
+        final String specialty = jsonData['specialty'] ?? '';
+        final double score = (jsonData['score'] ?? 0.0).toDouble();
+
+        // Parse nutrition using the shared model
+        NutritionData? nutrition;
+        final nutritionMap = jsonData['nutrition'];
+        if (nutritionMap != null && nutritionMap is Map<String, dynamic>) {
+          nutrition = NutritionData.fromMap(nutritionMap);
+        }
 
         Navigator.pushReplacement(
           context,
@@ -50,7 +59,9 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> {
               imagePath: widget.imagePath,
               fruit: fruit,
               region: answer,
-              specialty: specialty, // ← truyền vào ResultScreen
+              specialty: specialty,
+              score: score,
+              nutrition: nutrition,
             ),
           ),
         );
