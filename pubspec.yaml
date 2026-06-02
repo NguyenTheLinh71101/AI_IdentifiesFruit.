@@ -6,15 +6,20 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.11.5
+  sdk: ^3.10.0
 
 dependencies:
   flutter:
     sdk: flutter
-
+  http: ^1.2.0 
   cupertino_icons: ^1.0.8
   camera: ^0.11.0
   image_picker: ^1.2.2
+  excel: ^2.0.7
+  path_provider: ^2.1.1
+  share_plus: ^7.2.1
+  dio: ^5.4.0
+  google_maps_flutter: ^2.5.0
   
 dev_dependencies:
   flutter_test:

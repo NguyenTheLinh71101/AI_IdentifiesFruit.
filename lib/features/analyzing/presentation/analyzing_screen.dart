@@ -1,31 +1,72 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import '../../../core/theme/app_colors.dart';
 import '../../result/presentation/result_screen.dart';
 
 class AnalyzingScreen extends StatefulWidget {
-  const AnalyzingScreen({Key? key}) : super(key: key);
+  final String imagePath;          // đường dẫn file ảnh
+  const AnalyzingScreen({Key? key, required this.imagePath}) : super(key: key);
 
   @override
   State<AnalyzingScreen> createState() => _AnalyzingScreenState();
 }
 
 class _AnalyzingScreenState extends State<AnalyzingScreen> {
+  final String _webhookUrl =
+      'https://phuongkhuu.app.n8n.cloud/webhook/fruit-recognition';
+
   @override
   void initState() {
     super.initState();
     _startAnalyzing();
   }
 
-  // Giả lập thời gian AI phân tích (3 giây) sau đó chuyển màn hình
   Future<void> _startAnalyzing() async {
-    await Future.delayed(const Duration(seconds: 3));
-    if (!mounted) return;
-    
-    // Chuyển sang màn hình Kết Quả và không cho phép quay lại màn hình Analyzing
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => const ResultScreen()),
+    try {
+      final File imageFile = File(widget.imagePath);
+      final bytes = await imageFile.readAsBytes();
+      final base64Image = base64Encode(bytes);
+
+      final response = await http.post(
+        Uri.parse(_webhookUrl),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'image': base64Image}),
+      );
+
+      if (!mounted) return;
+
+      if (response.statusCode == 200) {
+        final jsonData = jsonDecode(response.body);
+        final String fruit = jsonData['fruit'] ?? 'Không xác định';
+        final String answer = jsonData['answer'] ?? 'Không có thông tin';
+        final String specialty = jsonData['specialty'] ?? ''; // ← lấy specialty
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ResultScreen(
+              imagePath: widget.imagePath,
+              fruit: fruit,
+              region: answer,
+              specialty: specialty, // ← truyền vào ResultScreen
+            ),
+          ),
+        );
+      } else {
+        _showError('Lỗi kết nối máy chủ (${response.statusCode})');
+      }
+    } catch (e) {
+      _showError('Đã xảy ra lỗi: $e');
+    }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
     );
+    Navigator.pop(context);
   }
 
   @override
@@ -37,90 +78,24 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Khung ảnh mô phỏng quét AI
               Container(
                 width: 250,
                 height: 250,
                 decoration: BoxDecoration(
-                  color: Colors.white,
                   borderRadius: BorderRadius.circular(32),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.tertiary.withOpacity(0.2),
-                      blurRadius: 40,
-                      spreadRadius: 10,
-                    ),
-                  ],
-                ),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // Mock Image
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(32),
-                      child: Container(
-                        color: AppColors.secondary.withOpacity(0.5),
-                      ),
-                    ),
-                    // Tia quét ngang (có thể dùng AnimationController để làm nó chạy lên xuống sau này)
-                    Positioned(
-                      top: 120,
-                      child: Container(
-                        width: 250,
-                        height: 2,
-                        decoration: const BoxDecoration(
-                          color: Colors.greenAccent,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.greenAccent,
-                              blurRadius: 10,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    // Badge độ chín
-                    Positioned(
-                      top: 16,
-                      right: 16,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Text(
-                          'Độ chín 85%',
-                          style: TextStyle(
-                            color: AppColors.primary,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                  image: DecorationImage(
+                    image: FileImage(File(widget.imagePath)),
+                    fit: BoxFit.cover,
+                  ),
                 ),
               ),
               const SizedBox(height: 40),
-              // Các dòng trạng thái
               const Text(
-                'Đang phân tích hình dạng...',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primary,
-                ),
+                'Đang phân tích...',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
-              Text(
-                'Đang tìm kiếm vùng miền...',
-                style: TextStyle(color: Colors.grey[600]),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Chuẩn bị dọn món!',
-                style: TextStyle(color: Colors.grey[400]),
-              ),
+              const CircularProgressIndicator(),
             ],
           ),
         ),

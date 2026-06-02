@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
-import 'package:image_picker/image_picker.dart'; // Bổ sung thư viện chọn ảnh
+import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import '../../../core/theme/app_colors.dart';
 import '../../analyzing/presentation/analyzing_screen.dart';
 
 class ScannerScreen extends StatefulWidget {
-  // 1. Khai báo biến camera ở đây để nhận dữ liệu từ main.dart
   final CameraDescription? camera;
-  
   const ScannerScreen({super.key, this.camera});
 
   @override
@@ -21,19 +19,19 @@ class _ScannerScreenState extends State<ScannerScreen> {
   String? _errorMessage;
   bool _isCapturing = false;
 
+  // --- Flash ---
+  FlashMode _flashMode = FlashMode.off;   // mặc định tắt
+
   @override
   void initState() {
     super.initState();
     _initializeCamera();
   }
 
-  // 2. Hàm khởi tạo luồng camera với xử lý lỗi tốt hơn
   Future<void> _initializeCamera() async {
     if (widget.camera == null) {
       if (!mounted) return;
-      setState(() {
-        _errorMessage = 'Không tìm thấy camera nào trên thiết bị';
-      });
+      setState(() => _errorMessage = 'Không tìm thấy camera nào trên thiết bị');
       return;
     }
 
@@ -45,15 +43,16 @@ class _ScannerScreenState extends State<ScannerScreen> {
 
     try {
       await _controller!.initialize();
-      
-      // Bắt lỗi khi camera không khả dụng
+
+      // Đặt chế độ flash mặc định (tắt)
+      await _controller!.setFlashMode(_flashMode);
+
       if (!mounted) return;
-      
       setState(() {
         _isCameraInitialized = true;
         _errorMessage = null;
       });
-      
+
       debugPrint('✓ Camera đã khởi tạo thành công');
     } on CameraException catch (e) {
       debugPrint('✗ Lỗi camera: ${e.code} - ${e.description}');
@@ -72,118 +71,114 @@ class _ScannerScreenState extends State<ScannerScreen> {
     }
   }
 
-  // 3. Hàm chụp ảnh từ camera
-  Future<void> _captureImage() async {
-    if (!_isCameraInitialized || _controller == null || _isCapturing) {
-      return;
+  /// Chuyển đổi giữa các chế độ flash: off → auto → always → torch → off ...
+  Future<void> _toggleFlash() async {
+    if (_controller == null) return;
+
+    FlashMode nextMode;
+    switch (_flashMode) {
+      case FlashMode.off:
+        nextMode = FlashMode.auto;
+        break;
+      case FlashMode.auto:
+        nextMode = FlashMode.always;
+        break;
+      case FlashMode.always:
+        nextMode = FlashMode.torch;
+        break;
+      case FlashMode.torch:
+        nextMode = FlashMode.off;
+        break;
     }
 
     try {
-      setState(() {
-        _isCapturing = true;
-      });
-
-      final image = await _controller!.takePicture();
-      
-      debugPrint('✓ Ảnh đã chụp: ${image.path}');
-      
-      // Hiển thị thông báo thành công
-      if (!mounted) return;
-      
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Ảnh đã chụp: ${File(image.path).path}'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      
-      setState(() {
-        _isCapturing = false;
-      });
-      
-      // TODO: Xử lý ảnh đã chụp (gửi đến model AI, lưu vào database, etc.)
+      await _controller!.setFlashMode(nextMode);
+      setState(() => _flashMode = nextMode);
     } on CameraException catch (e) {
-      debugPrint('✗ Lỗi chụp ảnh: ${e.code} - ${e.description}');
-      if (!mounted) return;
-      
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Lỗi chụp ảnh: ${e.code}'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      
-      setState(() {
-        _isCapturing = false;
-      });
+      debugPrint('Không thể đặt flash: ${e.description}');
+      // Nếu chế độ không được hỗ trợ, quay về off
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Không hỗ trợ chế độ flash này')),
+        );
+        await _controller!.setFlashMode(FlashMode.off);
+        setState(() => _flashMode = FlashMode.off);
+      }
     }
   }
 
-  // 4. Hàm xử lý chọn ảnh từ thư viện và kiểm tra định dạng
-  Future<void> _pickImageFromGallery() async {
-    final ImagePicker picker = ImagePicker();
+  Future<void> _captureImage() async {
+    if (!_isCameraInitialized || _controller == null || _isCapturing) return;
 
     try {
-      // Mở thư viện ảnh
+      setState(() => _isCapturing = true);
+      final image = await _controller!.takePicture();
+      if (!mounted) return;
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => AnalyzingScreen(imagePath: image.path),
+        ),
+      );
+      setState(() => _isCapturing = false);
+    } on CameraException catch (e) {
+      setState(() => _isCapturing = false);
+    }
+  }
+
+  Future<void> _pickImageFromGallery() async {
+    final ImagePicker picker = ImagePicker();
+    try {
       final XFile? image = await picker.pickImage(source: ImageSource.gallery);
+      if (image == null) return;
 
-      if (image != null) {
-        // Lấy đường dẫn file và chuyển về chữ thường để kiểm tra đuôi
-        final String imagePath = image.path.toLowerCase();
-
-        // Kiểm tra định dạng tiêu chuẩn
-        if (imagePath.endsWith('.jpg') ||
-            imagePath.endsWith('.jpeg') ||
-            imagePath.endsWith('.png')) {
-
-          // Định dạng hợp lệ
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Tải ảnh thành công! Đang chuẩn bị phân tích...'),
-              backgroundColor: Colors.green,
-            ),
-          );
-          
-          Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => const AnalyzingScreen()),
-                        );
-
-        } else {
-          // Định dạng không hợp lệ: Hiện thông báo nhắc nhở
-          if (!mounted) return;
-          _showFormatWarning();
-        }
+      final String imagePath = image.path.toLowerCase();
+      if (imagePath.endsWith('.jpg') ||
+          imagePath.endsWith('.jpeg') ||
+          imagePath.endsWith('.png')) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tải ảnh thành công! Đang chuẩn bị phân tích...'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => AnalyzingScreen(imagePath: image.path),
+          ),
+        );
+      } else {
+        if (!mounted) return;
+        _showFormatWarning();
       }
     } catch (e) {
       debugPrint("Lỗi khi chọn ảnh: $e");
     }
   }
 
-  // 5. Hàm hiển thị hộp thoại cảnh báo định dạng
   void _showFormatWarning() {
     showDialog(
       context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text(
-            'Định dạng không hỗ trợ',
-            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent),
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Định dạng không hỗ trợ',
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent),
+        ),
+        content: const Text(
+          'Hệ thống nhận diện chỉ hỗ trợ JPG, JPEG, PNG.',
+          style: TextStyle(height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Đã hiểu'),
           ),
-          content: const Text(
-            'Hệ thống nhận diện chỉ hỗ trợ các định dạng hình ảnh tiêu chuẩn như:\n\n• JPG\n• JPEG\n• PNG\n\nVui lòng chọn lại ảnh có định dạng phù hợp.',
-            style: TextStyle(height: 1.5),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(), // Đóng hộp thoại
-              child: const Text('Đã hiểu', style: TextStyle(fontSize: 16)),
-            ),
-          ],
-        );
-      },
+        ],
+      ),
     );
   }
 
@@ -193,32 +188,27 @@ class _ScannerScreenState extends State<ScannerScreen> {
     super.dispose();
   }
 
+  /// Biểu tượng tương ứng với chế độ flash hiện tại
+  IconData get _flashIcon {
+    switch (_flashMode) {
+      case FlashMode.off:
+        return Icons.flash_off;
+      case FlashMode.auto:
+        return Icons.flash_auto;
+      case FlashMode.always:
+        return Icons.flash_on;
+      case FlashMode.torch:
+        return Icons.flashlight_on;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.neutral,
-      appBar: AppBar(
-        backgroundColor: AppColors.neutral,
-        elevation: 0,
-        leading: const Icon(Icons.menu, color: AppColors.primary),
-        title: const Text(
-          'Trái Cây VN',
-          style: TextStyle(
-            color: AppColors.primary,
-            fontWeight: FontWeight.bold,
-            fontStyle: FontStyle.italic,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.account_circle_outlined, color: AppColors.primary),
-            onPressed: () {},
-          )
-        ],
-      ),
       body: Stack(
         children: [
-          // LỚP NỀN: Hiển thị camera thực tế
+          // Camera preview
           Positioned.fill(
             child: _errorMessage != null
                 ? Center(
@@ -227,17 +217,13 @@ class _ScannerScreenState extends State<ScannerScreen> {
                       children: [
                         const Icon(Icons.error_outline, color: Colors.red, size: 64),
                         const SizedBox(height: 16),
-                        Text(
-                          _errorMessage!,
-                          style: const TextStyle(color: Colors.red, fontSize: 16),
-                          textAlign: TextAlign.center,
-                        ),
+                        Text(_errorMessage!,
+                            style: const TextStyle(color: Colors.red, fontSize: 16),
+                            textAlign: TextAlign.center),
                         const SizedBox(height: 16),
                         ElevatedButton(
                           onPressed: () {
-                            setState(() {
-                              _errorMessage = null;
-                            });
+                            setState(() => _errorMessage = null);
                             _initializeCamera();
                           },
                           child: const Text('Thử lại'),
@@ -251,8 +237,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
                         child: CircularProgressIndicator(color: AppColors.primary),
                       ),
           ),
-          
-          // KHUNG NGẮM: Viewfinder ở giữa
+
+          // Khung ngắm
           Positioned.fill(
             child: Center(
               child: Container(
@@ -260,28 +246,27 @@ class _ScannerScreenState extends State<ScannerScreen> {
                 height: 250,
                 decoration: BoxDecoration(
                   border: Border.all(
-                    color: AppColors.tertiary.withOpacity(0.8), 
-                    width: 2
-                  ),
+                      color: AppColors.tertiary.withOpacity(0.8), width: 2),
                   borderRadius: BorderRadius.circular(24),
                 ),
               ),
             ),
           ),
 
-          // CỤM NÚT CHỤP ẢNH
+          // Các nút điều khiển
           Positioned(
-            bottom: 30, 
+            bottom: 30,
             left: 0,
             right: 0,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
+                // Thư viện
                 IconButton(
                   icon: const Icon(Icons.image, color: Colors.white, size: 32),
-                  // Đã gắn hàm gọi Gallery vào đây
                   onPressed: _isCameraInitialized ? _pickImageFromGallery : null,
                 ),
+                // Nút chụp
                 Container(
                   padding: const EdgeInsets.all(4),
                   decoration: const BoxDecoration(
@@ -291,39 +276,31 @@ class _ScannerScreenState extends State<ScannerScreen> {
                   child: FloatingActionButton(
                     backgroundColor: Colors.white,
                     elevation: 0,
-                    onPressed: _isCameraInitialized && !_isCapturing 
-                        ? _captureImage 
+                    onPressed: _isCameraInitialized && !_isCapturing
+                        ? _captureImage
                         : null,
                     child: _isCapturing
                         ? const SizedBox(
                             width: 28,
                             height: 28,
                             child: CircularProgressIndicator(
-                              valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(AppColors.primary),
                               strokeWidth: 2,
                             ),
                           )
-                        : const Icon(Icons.camera_alt, color: AppColors.primary, size: 28),
+                        : const Icon(Icons.camera_alt,
+                            color: AppColors.primary, size: 28),
                   ),
                 ),
+                // Flash
                 IconButton(
-                  icon: const Icon(Icons.flash_off, color: Colors.white, size: 32),
-                  onPressed: _isCameraInitialized ? () {
-                    // TODO: Điều chỉnh flash mode
-                  } : null,
+                  icon: Icon(_flashIcon, color: Colors.white, size: 32),
+                  onPressed: _isCameraInitialized ? _toggleFlash : null,
                 ),
               ],
             ),
           ),
-        ],
-      ),
-      bottomNavigationBar: BottomNavigationBar(
-        backgroundColor: AppColors.neutral,
-        selectedItemColor: AppColors.primary,
-        unselectedItemColor: Colors.grey,
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.camera_rounded), label: 'Scanner'),
-          BottomNavigationBarItem(icon: Icon(Icons.map_outlined), label: 'Explore'),
         ],
       ),
     );
